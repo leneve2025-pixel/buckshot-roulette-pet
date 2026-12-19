@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>名单编辑器 · 恶魔轮盘赌桌宠（GitHub 版）</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: #f3ece3;
+    background: radial-gradient(1200px 600px at 50% -10%, #3a151b 0%, #14100f 60%, #0d0a09 100%);
+    font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 44px 20px 60px; }
+  h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 2px; }
+  h1 span { color: #e11d48; }
+  .sub { margin: 0; color: #b8a99a; font-size: 13px; line-height: 1.8; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 6px; }
+  button {
+    padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    font-family: inherit; border: 1px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.07); color: #f3ece3;
+  }
+  button:hover { background: rgba(255,255,255,.14); }
+  button.primary { background: #e11d48; border-color: #e11d48; color: #fff; }
+  button.primary:hover { background: #f03560; }
+  button.del { padding: 6px 11px; color: #e8919f; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .state { font-size: 13px; color: #b8a99a; min-height: 20px; margin: 8px 0 4px; line-height: 1.7; }
+  .endpoint {
+    padding: 7px 10px; border-radius: 8px; font-size: 13px; font-family: inherit;
+    color: #f3ece3; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.14);
+  }
+  .endpoint:focus { outline: none; border-color: #e11d48; }
+  #repo { width: 220px; }
+  #branch { width: 90px; }
+  #token { width: 300px; }
+  .ep-hint { font-size: 12px; color: #8a7b6d; align-self: center; }
+  .state.bad { color: #f07a8c; }
+  .state.ok { color: #8fd6a0; }
+  .card {
+    margin-top: 20px; padding: 20px 22px; border-radius: 14px;
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09);
+  }
+  .card h2 { margin: 0 0 6px; font-size: 17px; color: #e8d9c8; letter-spacing: 4px; }
+  .hint { font-size: 12px; color: #8a7b6d; margin: 0 0 14px; line-height: 1.8; }
+  .row { display: flex; gap: 10px; align-items: center; margin-bottom: 9px; }
+  .row input {
+    flex: 1; min-width: 0; padding: 9px 11px; border-radius: 8px; font-size: 14px;
+    font-family: inherit; color: #f3ece3;
+    background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.14);
+  }
+  .row input:focus { outline: none; border-color: #e11d48; }
+  .row input.qq { flex: 0 0 190px; font-variant-numeric: tabular-nums; }
+  .head { display: flex; gap: 10px; font-size: 12px; color: #8a7b6d; margin-bottom: 8px; }
+  .head span:first-child { flex: 1; }
+  .head span.qq { flex: 0 0 190px; }
+  .add { margin-top: 6px; }
+  textarea {
+    width: 100%; height: 190px; resize: vertical; padding: 12px; border-radius: 8px;
+    font-family: Consolas, "Courier New", monospace; font-size: 12.5px; line-height: 1.6;
+    color: #cfc2b4; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.14);
+  }
+  footer { margin-top: 26px; color: #7d6f63; font-size: 12px; line-height: 1.9; }
+  code { color: #c9a98a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>名单编辑器 <span>·</span> 桌宠（GitHub 版）</h1>
+  <p class="sub">添加、删除、修改制作人员（网名 + QQ）和鸣谢内容。上传 = 用 GitHub token 直接提交到仓库的 <code>api/</code> 目录，GitHub Pages 自动重新发布（约 1~2 分钟），桌宠点「更新名单」即同步。</p>
+
+  <div class="bar">
+    <input id="repo" class="endpoint" placeholder="仓库：用户名/仓库名" spellcheck="false" title="例如 xiaohai/demon-pet">
+    <input id="branch" class="endpoint" placeholder="分支" value="main" spellcheck="false">
+    <input id="token" class="endpoint" type="password" placeholder="GitHub Token（细粒度，Contents 读写）" spellcheck="false">
+    <span class="ep-hint">保存在本机浏览器，不写入仓库</span>
+  </div>
+  <div class="bar">
+    <button id="reload">从 GitHub 拉取</button>
+    <button id="push" class="primary">上传名单到 GitHub</button>
+    <button id="zip">上传 update.zip 发版</button>
+    <button id="versionBtn">提交版本号</button>
+    <input id="version" class="endpoint" value="1.0.0" style="width:110px" title="版本号：桌宠发现服务器版本更高会自动下载 api/updata 更新">
+    <button id="download">下载 credits.json</button>
+    <button id="pick">导入本地 JSON</button>
+  </div>
+  <div class="state" id="state">准备就绪</div>
+
+  <section class="card">
+    <h2>制 作 人 员</h2>
+    <p class="hint">网名 + QQ 号；桌宠名单里的 QQ 点 10 下会触发彩蛋。</p>
+    <div class="head"><span>网名</span><span class="qq">QQ 号</span></div>
+    <div id="people"></div>
+    <button class="add" id="addPerson">＋ 添加人员</button>
+  </section>
+
+  <section class="card">
+    <h2>鸣 谢</h2>
+    <p class="hint">每条一行，内容自定义。</p>
+    <div id="thanks"></div>
+    <button class="add" id="addThanks">＋ 添加鸣谢</button>
+  </section>
+
+  <section class="card">
+    <h2>JSON 预 览</h2>
+    <p class="hint">上传时会拆成三个文件提交到仓库：<code>api/devpepo</code>（制作人员）、<code>api/thank</code>（鸣谢）、<code>api/update</code>（版本号）。</p>
+    <textarea id="preview" readonly spellcheck="false"></textarea>
+  </section>
+
+  <footer>
+    首次使用三步：① 建一个<b>公开</b>仓库，把 <code>index.html</code>、<code>edit.html</code>、<code>api/</code> 目录原样传上去；② 仓库 Settings → Pages → 选 main 分支 / 根目录开启；③ GitHub 设置里生成 <b>Fine-grained token</b>（只勾这个仓库，Permissions 里 Contents 选 <b>Read and write</b>），填到上面的 Token 框。<br>
+    发版流程：改版本号 → 点「提交版本号」→ 点「上传 update.zip 发版」选新 zip（会提交为 <code>api/updata</code>）。桌宠启动后发现版本更高就自动下载解压更新。Pages 有约 10 分钟 CDN 缓存，属正常现象。
+  </footer>
+</div>
+<input type="file" id="file" accept=".json,application/json" style="display:none">
+<input type="file" id="zipfile" accept=".zip,application/zip" style="display:none">
+<script>
+'use strict';
+var stateEl = document.getElementById('state');
+var peopleEl = document.getElementById('people'), thanksEl = document.getElementById('thanks');
+var preview = document.getElementById('preview');
+
+// ---- GitHub 凭据（localStorage 持久化，不上传到任何地方） ----
+var gh = {
+  repo: localStorage.getItem('gh_repo') || '',
+  branch: localStorage.getItem('gh_branch') || 'main',
+  token: localStorage.getItem('gh_token') || ''
+};
+document.getElementById('repo').value = gh.repo;
+document.getElementById('branch').value = gh.branch;
+document.getElementById('token').value = gh.token;
+function saveGh() {
+  gh.repo = document.getElementById('repo').value.trim();
+  gh.branch = document.getElementById('branch').value.trim() || 'main';
+  gh.token = document.getElementById('token').value.trim();
+  localStorage.setItem('gh_repo', gh.repo);
+  localStorage.setItem('gh_branch', gh.branch);
+  localStorage.setItem('gh_token', gh.token);
+}
+function ghApi(path) { return 'https://api.github.com/repos/' + gh.repo + '/contents/' + path; }
+function ghHeaders() {
+  return {
+    'Accept': 'application/vnd.github+json',
+    'Authorization': 'Bearer ' + gh.token,
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+}
+function checkGh() {
+  saveGh();
+  if (!/^[^\/\s]+\/[^\/\s]+$/.test(gh.repo)) throw new Error('仓库要填「用户名/仓库名」');
+  if (!gh.token) throw new Error('还没填 GitHub Token');
+}
+
+// ---- 编解码 ----
+function b64encode(text) {
+  var bytes = new TextEncoder().encode(text), bin = '', CH = 0x8000;
+  for (var i = 0; i < bytes.length; i += CH)
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return btoa(bin);
+}
+function b64bytes(b64) {
+  var bin = atob(b64.replace(/\s/g, '')), u8 = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+function b64text(b64) { return new TextDecoder().decode(b64bytes(b64)); }
+
+// ---- GitHub Contents API ----
+async function ghGet(path) {
+  var r = await fetch(ghApi(path) + '?ref=' + encodeURIComponent(gh.branch), { headers: ghHeaders() });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  var j = await r.json();
+  return { sha: j.sha, content: j.content ? b64text(j.content) : '' };
+}
+// 查文件 sha：小文件走 Contents API；>1MB 的大文件（zip）Contents API 会拒绝，改走 git trees
+async function ghSha(path) {
+  try { return (await ghGet(path)).sha; } catch (e) { /* 继续走 trees 兜底 */ }
+  var r = await fetch('https://api.github.com/repos/' + gh.repo + '/branches/' + encodeURIComponent(gh.branch), { headers: ghHeaders() });
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' · branches');
+  var base = (await r.json()).commit.commit.tree.sha;
+  r = await fetch('https://api.github.com/repos/' + gh.repo + '/git/trees/' + base + '?recursive=1', { headers: ghHeaders() });
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' · trees');
+  var hit = ((await r.json()).tree || []).filter(function (x) { return x.path === path; })[0];
+  return hit ? hit.sha : null;
+}
+async function ghPut(path, b64, msg) {
+  var sha = null;
+  try { sha = await ghSha(path); } catch (e) { /* 新文件，无 sha */ }
+  var body = { message: msg, content: b64, branch: gh.branch };
+  if (sha) body.sha = sha;
+  var r = await fetch(ghApi(path), {
+    method: 'PUT', headers: Object.assign(ghHeaders(), { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) {
+    var t = await r.text();
+    throw new Error('HTTP ' + r.status + ' · ' + path + (t.length < 200 ? ' · ' + t : ''));
+  }
+}
+
+// ---- 编辑器逻辑（与原来一致） ----
+function setState(msg, cls) { stateEl.textContent = msg; stateEl.className = 'state' + (cls ? ' ' + cls : ''); }
+function norm(v) { return v == null ? '' : String(v).trim(); }
+
+function normalize(d) {
+  if (!d || typeof d !== 'object') throw new Error('不是合法的 JSON 对象');
+  var out = { version: norm(d.version), credits: [], thanks: [] };
+  var cs = Array.isArray(d.credits) ? d.credits : [];
+  cs.forEach(function (p) {
+    if (typeof p === 'string') out.credits.push({ name: norm(p), qq: '' });
+    else if (p && typeof p === 'object')
+      out.credits.push({ name: norm(p.name || p.nick || p['网名/昵称']), qq: norm(p.qq || p.QQ || p['QQ号']) });
+  });
+  var ts = Array.isArray(d.thanks) ? d.thanks : (typeof d.thanks === 'string' ? [d.thanks] : []);
+  ts.forEach(function (t) {
+    var s = typeof t === 'string' ? norm(t) : (t && typeof t === 'object' ? norm(t.text || t.name || t.title || t.content) : '');
+    if (s) out.thanks.push(s);
+  });
+  return out;
+}
+
+function mkInput(cls, val, ph) {
+  var i = document.createElement('input');
+  i.className = cls; i.value = val; i.placeholder = ph || '';
+  i.oninput = updatePreview;
+  return i;
+}
+function mkDel(row) {
+  var b = document.createElement('button');
+  b.className = 'del'; b.textContent = '删除';
+  b.onclick = function () { row.remove(); updatePreview(); };
+  return b;
+}
+function addPerson(name, qq) {
+  var row = document.createElement('div'); row.className = 'row';
+  row.appendChild(mkInput('', name || '', '网名'));
+  row.appendChild(mkInput('qq', qq || '', 'QQ 号'));
+  row.appendChild(mkDel(row));
+  peopleEl.appendChild(row);
+}
+function addThanks(text) {
+  var row = document.createElement('div'); row.className = 'row';
+  row.appendChild(mkInput('', text || '', '鸣谢内容'));
+  row.appendChild(mkDel(row));
+  thanksEl.appendChild(row);
+}
+function collect() {
+  var d = { version: document.getElementById('version').value.trim(), credits: [], thanks: [] };
+  Array.prototype.forEach.call(peopleEl.children, function (row) {
+    var ins = row.querySelectorAll('input'), n = norm(ins[0].value), q = norm(ins[1].value);
+    if (n || q) d.credits.push({ name: n, qq: q });
+  });
+  Array.prototype.forEach.call(thanksEl.children, function (row) {
+    var t = norm(row.querySelector('input').value);
+    if (t) d.thanks.push(t);
+  });
+  return d;
+}
+function jsonText(d) { return JSON.stringify(d, null, 2) + '\n'; }
+function updatePreview() {
+  var d = collect();
+  preview.value = jsonText(d);
+  setState('制作人员 ' + d.credits.length + ' 位 · 鸣谢 ' + d.thanks.length + ' 条 · JSON 有效');
+}
+function render(d) {
+  document.getElementById('version').value = d.version || '';
+  peopleEl.innerHTML = ''; thanksEl.innerHTML = '';
+  d.credits.forEach(function (p) { addPerson(p.name, p.qq); });
+  d.thanks.forEach(function (t) { addThanks(t); });
+  updatePreview();
+}
+function applyText(text, from) {
+  var d = normalize(JSON.parse(text));
+  render(d);
+  setState('已从' + from + '载入 · 制作人员 ' + d.credits.length + ' 位 · 鸣谢 ' + d.thanks.length + ' 条');
+}
+
+document.getElementById('addPerson').onclick = function () { addPerson('', ''); updatePreview(); };
+document.getElementById('addThanks').onclick = function () { addThanks(''); updatePreview(); };
+
+document.getElementById('pick').onclick = async function () {
+  try {
+    if (window.showOpenFilePicker) {
+      var hs = await window.showOpenFilePicker({
+        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }], multiple: false
+      });
+      var f = await hs[0].getFile();
+      applyText(await f.text(), ' ' + f.name);
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  document.getElementById('file').click();
+};
+document.getElementById('file').onchange = async function (e) {
+  var f = e.target.files[0]; if (!f) return;
+  try { applyText(await f.text(), ' ' + f.name); }
+  catch (err) { setState('载入失败：' + err.message, 'bad'); }
+  e.target.value = '';
+};
+document.getElementById('download').onclick = function () {
+  var blob = new Blob([jsonText(collect())], { type: 'application/json;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'credits.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  setState('已下载 credits.json（本地备份用；正式名单请点「上传名单到 GitHub」）', 'ok');
+};
+
+// 从 GitHub 拉取：读 api/devpepo + api/thank + api/update 合并进编辑器
+document.getElementById('reload').onclick = async function () {
+  try {
+    checkGh();
+    setState('正在从 GitHub 拉取 ' + gh.repo + ' …');
+    var results = await Promise.all([
+      ghGet('api/devpepo').catch(function () { return null; }),
+      ghGet('api/thank').catch(function () { return null; }),
+      ghGet('api/update').catch(function () { return null; })
+    ]);
+    var credits = results[0] ? JSON.parse(results[0].content) : { credits: [] };
+    var thanks = results[1] ? JSON.parse(results[1].content) : { thanks: [] };
+    var version = results[2] ? JSON.parse(results[2].content) : {};
+    render(normalize({ version: version.version || '', credits: credits.credits || [], thanks: thanks.thanks || [] }));
+    setState('已从 GitHub 载入 · 制作人员 ' + collect().credits.length + ' 位 · 鸣谢 ' + collect().thanks.length + ' 条', 'ok');
+  } catch (e) { setState('拉取失败：' + e.message + '（检查仓库 / 分支 / Token 权限）', 'bad'); }
+};
+
+// 上传名单：api/devpepo、api/thank、api/update 三个文件各提交一次 commit
+document.getElementById('push').onclick = async function () {
+  var btn = this;
+  try {
+    checkGh();
+    var d = collect();
+    btn.disabled = true;
+    setState('提交 api/devpepo …');
+    await ghPut('api/devpepo', b64encode(JSON.stringify({ credits: d.credits }, null, 2) + '\n'), 'credits: update people (' + d.credits.length + ')');
+    setState('提交 api/thank …');
+    await ghPut('api/thank', b64encode(JSON.stringify({ thanks: d.thanks }, null, 2) + '\n'), 'credits: update thanks (' + d.thanks.length + ')');
+    setState('提交 api/update …');
+    await ghPut('api/update', b64encode(JSON.stringify({ version: d.version || '1.0.0' }, null, 2) + '\n'), 'credits: version ' + (d.version || '1.0.0'));
+    setState('✅ 已提交 3 个文件。GitHub Pages 正在重新发布（约 1~2 分钟），之后桌宠点「更新名单」即可同步', 'ok');
+  } catch (e) { setState('上传失败：' + e.message, 'bad'); }
+  btn.disabled = false;
+};
+
+// 只提交版本号（改完版本先提交，再传 zip）
+document.getElementById('versionBtn').onclick = async function () {
+  var btn = this;
+  try {
+    checkGh();
+    var v = document.getElementById('version').value.trim() || '1.0.0';
+    btn.disabled = true;
+    setState('提交版本号 ' + v + ' …');
+    await ghPut('api/update', b64encode(JSON.stringify({ version: v }, null, 2) + '\n'), 'credits: version ' + v);
+    setState('✅ 版本号已提交为 ' + v + '。Pages 发布完成后桌宠会自动发现并更新', 'ok');
+  } catch (e) { setState('提交失败：' + e.message, 'bad'); }
+  btn.disabled = false;
+};
+
+// 上传 update.zip：二进制转 base64 提交为 api/updata
+document.getElementById('zip').onclick = function () { document.getElementById('zipfile').click(); };
+document.getElementById('zipfile').onchange = async function (e) {
+  var f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  var btn = document.getElementById('zip');
+  try {
+    checkGh();
+    if (f.size > 100 * 1024 * 1024) throw new Error('zip 超过 100MB，GitHub API 传不了');
+    btn.disabled = true;
+    setState('读取 ' + f.name + '（' + (f.size / 1024).toFixed(1) + ' KB）…');
+    var buf = new Uint8Array(await f.arrayBuffer()), bin = '', CH = 0x8000;
+    for (var i = 0; i < buf.length; i += CH)
+      bin += String.fromCharCode.apply(null, buf.subarray(i, i + CH));
+    setState('提交 api/updata（' + (f.size / 1024).toFixed(1) + ' KB）…');
+    await ghPut('api/updata', btoa(bin), 'release: update package');
+    setState('✅ 更新包已提交。Pages 发布完成后，桌宠发现版本号更高就会自动下载解压更新', 'ok');
+  } catch (err) { setState('zip 上传失败：' + err.message, 'bad'); }
+  btn.disabled = false;
+};
+
+// 拖拽本地 JSON 到编辑器
+document.addEventListener('dragover', function (e) { e.preventDefault(); });
+document.addEventListener('drop', async function (e) {
+  e.preventDefault();
+  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  try { applyText(await f.text(), ' ' + f.name); }
+  catch (err) { setState('载入失败：' + err.message, 'bad'); }
+});
+
+// 打开时自动从 GitHub 拉取，失败用默认名单起手
+(function () {
+  saveGh();
+  if (!gh.repo || !gh.token) {
+    render({ credits: [{ name: '小海不想写作业', qq: '3941635877' }], thanks: [] });
+    setState('先填仓库和 GitHub Token，然后点「从 GitHub 拉取」');
+    return;
+  }
+  document.getElementById('reload').click();
+})();
+</script>
+</body>
+</html>

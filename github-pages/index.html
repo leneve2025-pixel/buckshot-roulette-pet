@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>恶魔轮盘赌 · 桌宠</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: #f3ece3;
+    background: radial-gradient(1200px 600px at 50% -10%, #3a151b 0%, #14100f 60%, #0d0a09 100%);
+    font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 56px 20px 48px; }
+  header h1 { margin: 0 0 10px; font-size: 34px; letter-spacing: 2px; }
+  header h1 span { color: #e11d48; }
+  .sub { margin: 0; color: #b8a99a; font-size: 14px; }
+  .bar { display: flex; align-items: center; gap: 14px; margin-top: 22px; }
+  .btn {
+    padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 14px;
+    color: #fff; background: #e11d48; border: 1px solid #e11d48;
+    font-family: inherit;
+  }
+  .btn:hover { background: #f03560; }
+  .state { font-size: 13px; color: #b8a99a; }
+  .card {
+    margin-top: 24px; padding: 22px 24px; border-radius: 14px;
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09);
+  }
+  .card h2 { margin: 0 0 14px; font-size: 18px; color: #e8d9c8; letter-spacing: 4px; }
+  .row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px dashed rgba(255,255,255,.09); }
+  .row:last-child { border-bottom: 0; }
+  .name { font-size: 15px; }
+  .qq { font-size: 14px; color: #e8919f; font-variant-numeric: tabular-nums; }
+  .thanks { line-height: 1.9; color: #cfc2b4; font-size: 14px; }
+  .thanks div { padding: 5px 0; }
+  .tip { color: #8a7b6d; font-size: 13px; }
+  footer { margin-top: 32px; color: #7d6f63; font-size: 12px; line-height: 1.8; }
+  code { color: #c9a98a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>恶魔轮盘赌 <span>·</span> 桌宠</h1>
+    <p class="sub">Buckshot Roulette 桌面小宠物 · 名单数据服务</p>
+  </header>
+
+  <div class="bar">
+    <button class="btn" id="update">更新名单</button>
+    <span class="state" id="state">来源：互联网 · 加载中</span>
+  </div>
+
+  <section class="card">
+    <h2>制 作 人 员</h2>
+    <div id="credits" class="tip">名单加载中…</div>
+  </section>
+
+  <section class="card">
+    <h2>鸣 谢</h2>
+    <div id="thanks" class="thanks tip">名单加载中…</div>
+  </section>
+
+  <footer>
+    本页与桌宠都读静态接口文件：<code>/api/devpepo</code> 制作人员、<code>/api/thank</code> 鸣谢、<code>/api/update</code> 版本号（桌宠发现新版本会自动经 <code>/api/updata</code> 下载 zip 解压更新）。<br>
+    编辑器用 GitHub Token 把名单提交到本仓库 <code>api/</code> 目录，Pages 自动重新发布后，点「更新名单」即可同步。
+  </footer>
+</div>
+<script>
+var state = document.getElementById('state');
+function render(d) {
+  var people = d.credits || [], thanks = d.thanks || [];
+  var c = document.getElementById('credits');
+  c.className = '';
+  c.innerHTML = people.length
+    ? people.map(function () { return '<div class="row"><span class="name"></span><span class="qq"></span></div>'; }).join('')
+    : '<div class="tip">（暂无）</div>';
+  var rows = c.querySelectorAll('.row');
+  people.forEach(function (p, i) {
+    rows[i].querySelector('.name').textContent = p.name || '';
+    rows[i].querySelector('.qq').textContent = p.qq || '';
+  });
+  var t = document.getElementById('thanks');
+  t.className = 'thanks';
+  t.innerHTML = thanks.length
+    ? thanks.map(function () { return '<div></div>'; }).join('')
+    : '<div class="tip">（暂无）</div>';
+  var items = t.querySelectorAll('div');
+  thanks.forEach(function (x, i) {
+    items[i].textContent = '·  ' + (typeof x === 'string' ? x : (x.text || x.name || x.title || ''));
+  });
+}
+// 名单走拆分接口：api/devpepo 制作人员、api/thank 鸣谢
+function load() {
+  state.textContent = '来源：互联网 · 更新中';
+  var g = function (u) {
+    return fetch(u + '?_=' + Date.now()).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
+    });
+  };
+  Promise.all([g('./api/devpepo'), g('./api/thank')])
+    .then(function (r) {
+      var d = { credits: r[0].credits || [], thanks: r[1].thanks || [] };
+      if (!d.credits.length && !d.thanks.length) throw new Error('名单为空');
+      render(d);
+      state.textContent = '来源：互联网 · 已同步';
+    })
+    .catch(function (e) {
+      state.textContent = '来源：互联网 · ' + (e && e.message ? e.message : '未连接');
+    });
+}
+document.getElementById('update').onclick = load;
+load();
+</script>
+</body>
+</html>

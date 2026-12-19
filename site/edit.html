@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>名单编辑器 · 恶魔轮盘赌桌宠</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: #f3ece3;
+    background: radial-gradient(1200px 600px at 50% -10%, #3a151b 0%, #14100f 60%, #0d0a09 100%);
+    font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 44px 20px 60px; }
+  h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 2px; }
+  h1 span { color: #e11d48; }
+  .sub { margin: 0; color: #b8a99a; font-size: 13px; line-height: 1.8; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 6px; }
+  button {
+    padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    font-family: inherit; border: 1px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.07); color: #f3ece3;
+  }
+  button:hover { background: rgba(255,255,255,.14); }
+  button.primary { background: #e11d48; border-color: #e11d48; color: #fff; }
+  button.primary:hover { background: #f03560; }
+  button.del { padding: 6px 11px; color: #e8919f; }
+  .state { font-size: 13px; color: #b8a99a; min-height: 20px; margin: 8px 0 4px; }
+  .endpoint {
+    width: 180px; padding: 7px 10px; border-radius: 8px; font-size: 13px; font-family: inherit;
+    color: #f3ece3; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.14);
+  }
+  .endpoint:focus { outline: none; border-color: #e11d48; }
+  .ep-hint { font-size: 12px; color: #8a7b6d; align-self: center; }
+  .state.bad { color: #f07a8c; }
+  .card {
+    margin-top: 20px; padding: 20px 22px; border-radius: 14px;
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09);
+  }
+  .card h2 { margin: 0 0 6px; font-size: 17px; color: #e8d9c8; letter-spacing: 4px; }
+  .hint { font-size: 12px; color: #8a7b6d; margin: 0 0 14px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-bottom: 9px; }
+  .row input {
+    flex: 1; min-width: 0; padding: 9px 11px; border-radius: 8px; font-size: 14px;
+    font-family: inherit; color: #f3ece3;
+    background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.14);
+  }
+  .row input:focus { outline: none; border-color: #e11d48; }
+  .row input.qq { flex: 0 0 190px; font-variant-numeric: tabular-nums; }
+  .head { display: flex; gap: 10px; font-size: 12px; color: #8a7b6d; margin-bottom: 8px; }
+  .head span:first-child { flex: 1; }
+  .head span.qq { flex: 0 0 190px; }
+  .add { margin-top: 6px; }
+  textarea {
+    width: 100%; height: 190px; resize: vertical; padding: 12px; border-radius: 8px;
+    font-family: Consolas, "Courier New", monospace; font-size: 12.5px; line-height: 1.6;
+    color: #cfc2b4; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.14);
+  }
+  footer { margin-top: 26px; color: #7d6f63; font-size: 12px; line-height: 1.9; }
+  code { color: #c9a98a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>名单编辑器 <span>·</span> 桌宠</h1>
+  <p class="sub">直接添加、删除、修改制作人员（网名 + QQ）和鸣谢内容，改完导出 <code>credits.json</code> 覆盖到静态服务器同目录；桌宠点「更新名单」即同步。</p>
+
+  <div class="bar">
+    <button id="pick">上传本地 JSON</button>
+    <button id="push" class="primary">上传到服务器</button>
+    <button id="save">保存回原文件</button>
+    <button id="download">下载 credits.json</button>
+    <button id="copy">复制 JSON</button>
+    <button id="reload">重新拉取线上</button>
+  </div>
+  <div class="bar">
+    <input id="endpoint" class="endpoint" value="./api/credits" spellcheck="false" title="上传接口路径（相对本页，不含域名）">
+    <input id="token" class="endpoint" type="password" placeholder="上传口令" spellcheck="false" title="服务端 UPLOAD_TOKEN 的值，不是云 API 密钥">
+    <span class="ep-hint">接口 / 口令 · Node.js 22 服务 /api/credits</span>
+  </div>
+  <div class="bar">
+    <input id="version" class="endpoint" value="1.0.0" spellcheck="false" style="width:110px" title="版本号：桌宠发现服务器版本更高会自动下载 update.zip 更新">
+    <span class="ep-hint">版本号 · 桌宠发现更高版本会经 /api/updata 自动更新</span>
+  </div>
+  <div class="state" id="state">准备就绪</div>
+
+  <section class="card">
+    <h2>制 作 人 员</h2>
+    <p class="hint">网名 + QQ 号；桌宠名单里的 QQ 点 10 下会触发彩蛋。</p>
+    <div class="head"><span>网名</span><span class="qq">QQ 号</span></div>
+    <div id="people"></div>
+    <button class="add" id="addPerson">＋ 添加人员</button>
+  </section>
+
+  <section class="card">
+    <h2>鸣 谢</h2>
+    <p class="hint">每条一行，内容自定义。</p>
+    <div id="thanks"></div>
+    <button class="add" id="addThanks">＋ 添加鸣谢</button>
+  </section>
+
+  <section class="card">
+    <h2>JSON 预 览</h2>
+    <p class="hint">自动生成，格式与桌宠 / hi.html 读取的完全一致。</p>
+    <textarea id="preview" readonly spellcheck="false"></textarea>
+  </section>
+
+  <footer>
+    「上传到服务器」会把当前名单 POST 到接口路径（默认 <code>./api/credits</code>，相对本页、不含域名）并带上「上传口令」；口令是服务端环境变量 <code>UPLOAD_TOKEN</code> 的值，不是腾讯云 API 密钥。服务端为 Node.js 22：<code>node server.js</code> 零依赖启动（名单写入 <code>credits.json</code> 文件），或部署 <code>node-functions/api/credits.js</code> / <code>cloud-functions/api/credits.js</code> 到 Node.js 运行时函数；都不需要 KV 绑定。<br>
+    也可以直接把本地 <code>credits.json</code> 拖进页面，或点「上传本地 JSON」载入。线上名单统一走动态接口 <code>/api/credits</code>，<code>credits.json</code> 只是本地可导入 / 下载的文件；本编辑器不写入域名，也不会改动其它文件。
+  </footer>
+</div>
+<input type="file" id="file" accept=".json,application/json" style="display:none">
+<script>
+var handle = null, stateEl = document.getElementById('state');
+var peopleEl = document.getElementById('people'), thanksEl = document.getElementById('thanks');
+var preview = document.getElementById('preview');
+
+function setState(msg, bad) { stateEl.textContent = msg; stateEl.className = 'state' + (bad ? ' bad' : ''); }
+function norm(v) { return v == null ? '' : String(v).trim(); }
+
+function normalize(d) {
+  if (!d || typeof d !== 'object') throw new Error('不是合法的 JSON 对象');
+  var out = { version: norm(d.version), credits: [], thanks: [] };
+  var cs = Array.isArray(d.credits) ? d.credits : [];
+  cs.forEach(function (p) {
+    if (typeof p === 'string') out.credits.push({ name: norm(p), qq: '' });
+    else if (p && typeof p === 'object')
+      out.credits.push({ name: norm(p.name || p.nick || p['网名/昵称']), qq: norm(p.qq || p.QQ || p['QQ号']) });
+  });
+  var ts = Array.isArray(d.thanks) ? d.thanks : (typeof d.thanks === 'string' ? [d.thanks] : []);
+  ts.forEach(function (t) {
+    var s = typeof t === 'string' ? norm(t) : (t && typeof t === 'object' ? norm(t.text || t.name || t.title || t.content) : '');
+    if (s) out.thanks.push(s);
+  });
+  return out;
+}
+
+function mkInput(cls, val, ph) {
+  var i = document.createElement('input');
+  i.className = cls; i.value = val; i.placeholder = ph || '';
+  i.oninput = updatePreview;
+  return i;
+}
+function mkDel(row) {
+  var b = document.createElement('button');
+  b.className = 'del'; b.textContent = '删除';
+  b.onclick = function () { row.remove(); updatePreview(); };
+  return b;
+}
+function addPerson(name, qq) {
+  var row = document.createElement('div'); row.className = 'row';
+  row.appendChild(mkInput('', name || '', '网名'));
+  row.appendChild(mkInput('qq', qq || '', 'QQ 号'));
+  row.appendChild(mkDel(row));
+  peopleEl.appendChild(row);
+}
+function addThanks(text) {
+  var row = document.createElement('div'); row.className = 'row';
+  row.appendChild(mkInput('', text || '', '鸣谢内容'));
+  row.appendChild(mkDel(row));
+  thanksEl.appendChild(row);
+}
+function collect() {
+  var d = { version: document.getElementById('version').value.trim(), credits: [], thanks: [] };
+  Array.prototype.forEach.call(peopleEl.children, function (row) {
+    var ins = row.querySelectorAll('input'), n = norm(ins[0].value), q = norm(ins[1].value);
+    if (n || q) d.credits.push({ name: n, qq: q });
+  });
+  Array.prototype.forEach.call(thanksEl.children, function (row) {
+    var t = norm(row.querySelector('input').value);
+    if (t) d.thanks.push(t);
+  });
+  return d;
+}
+function jsonText(d) { return JSON.stringify(d, null, 2) + '\n'; }
+function updatePreview() {
+  var d = collect();
+  preview.value = jsonText(d);
+  setState('制作人员 ' + d.credits.length + ' 位 · 鸣谢 ' + d.thanks.length + ' 条 · JSON 有效');
+}
+function render(d) {
+  document.getElementById('version').value = d.version || '';
+  peopleEl.innerHTML = ''; thanksEl.innerHTML = '';
+  d.credits.forEach(function (p) { addPerson(p.name, p.qq); });
+  d.thanks.forEach(function (t) { addThanks(t); });
+  updatePreview();
+}
+function applyText(text, from) {
+  var d = normalize(JSON.parse(text));
+  render(d);
+  setState('已从' + from + '载入 · 制作人员 ' + d.credits.length + ' 位 · 鸣谢 ' + d.thanks.length + ' 条');
+}
+
+document.getElementById('addPerson').onclick = function () { addPerson('', ''); updatePreview(); };
+document.getElementById('addThanks').onclick = function () { addThanks(''); updatePreview(); };
+
+document.getElementById('pick').onclick = async function () {
+  try {
+    if (window.showOpenFilePicker) {
+      var hs = await window.showOpenFilePicker({
+        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }], multiple: false
+      });
+      handle = hs[0];
+      var f = await handle.getFile();
+      applyText(await f.text(), ' ' + f.name);
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  document.getElementById('file').click();
+};
+document.getElementById('file').onchange = async function (e) {
+  var f = e.target.files[0]; if (!f) return;
+  try { applyText(await f.text(), ' ' + f.name); }
+  catch (err) { setState('载入失败：' + err.message, true); }
+  e.target.value = '';
+};
+document.getElementById('save').onclick = async function () {
+  var text = jsonText(collect());
+  try {
+    if (!handle) throw new Error('未选择本地文件，请用「下载 credits.json」');
+    var w = await handle.createWritable();
+    await w.write(text); await w.close();
+    setState('已保存回原文件，上传到服务器后桌宠点「更新名单」即可同步');
+  } catch (e) { setState('无法直接保存：' + e.message, true); }
+};
+document.getElementById('download').onclick = function () {
+  var blob = new Blob([jsonText(collect())], { type: 'application/json;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'credits.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  setState('已下载 credits.json，覆盖服务器上同目录文件即可');
+};
+document.getElementById('copy').onclick = async function () {
+  try { await navigator.clipboard.writeText(jsonText(collect())); setState('JSON 已复制'); }
+  catch (e) { setState('复制失败：' + e.message, true); }
+};
+// 互联网名单只走动态 API；空名单也照常载入，方便往 KV 里添加第一条
+async function fetchOnline() {
+  var r = await fetch('./api/credits?_=' + Date.now());
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  var t = await r.text();
+  JSON.parse(t);
+  return t;
+}
+document.getElementById('reload').onclick = async function () {
+  try { applyText(await fetchOnline(), '线上'); }
+  catch (e) { setState('拉取失败：' + e.message, true); }
+};
+
+// 拖拽上传本地 JSON 到编辑器
+document.addEventListener('dragover', function (e) { e.preventDefault(); });
+document.addEventListener('drop', async function (e) {
+  e.preventDefault();
+  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  try { applyText(await f.text(), ' ' + f.name); }
+  catch (err) { setState('载入失败：' + err.message, true); }
+});
+
+// 上传到服务器：POST 到相对路径（不含域名），由服务器上的接收接口写入 credits.json
+document.getElementById('push').onclick = async function () {
+  var ep = document.getElementById('endpoint').value.trim() || './api/credits';
+  var text = jsonText(collect());
+  setState('正在上传到 ' + ep + ' …');
+  try {
+    var r = await fetch(ep, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json;charset=utf-8',
+        'x-upload-token': document.getElementById('token').value.trim()
+      },
+      body: text
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    setState('已上传到服务器，桌宠点「更新名单」即可同步');
+  } catch (e) {
+    setState('上传失败：' + e.message + ' · 静态服务器需提供该接收接口，否则请用「下载 credits.json」覆盖上传', true);
+  }
+};
+
+// 打开时自动读动态 API，失败则用一份默认数据起手，编辑后点「上传到服务器」写入 KV
+fetchOnline()
+  .then(function (t) { applyText(t, '线上 API'); })
+  .catch(function () {
+    render({ credits: [{ name: '小海不想写作业', qq: '3941635877' }], thanks: [] });
+    setState('未读到线上 API 名单，已用默认名单起手，编辑后点「上传到服务器」');
+  });
+</script>
+</body>
+</html>

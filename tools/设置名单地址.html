@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设置桌宠名单地址</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 20px 48px; background: #f6f4f1; color: #2b2521;
+         font: 14px/1.7 "Microsoft YaHei", "PingFang SC", sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 20px; font-weight: 500; margin: 0 0 6px; }
+  .sub { color: #8a7f74; font-size: 13px; margin-bottom: 24px; }
+  .card { background: #fff; border: 1px solid #e7e1da; border-radius: 12px;
+          padding: 22px; margin-bottom: 16px; }
+  h2 { font-size: 14px; font-weight: 500; margin: 0 0 12px; }
+  input { width: 100%; padding: 11px 12px; font: 14px/1.4 "Microsoft YaHei", monospace;
+          border: 1px solid #d8d0c7; border-radius: 8px; outline: none; }
+  input:focus { border-color: #e11d48; }
+  .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  button { padding: 10px 18px; border: 1px solid #d8d0c7; border-radius: 8px;
+           background: #fff; cursor: pointer; font: 14px "Microsoft YaHei", sans-serif; color: #2b2521; }
+  button:hover { border-color: #e11d48; }
+  button.primary { background: #e11d48; border-color: #e11d48; color: #fff; }
+  button.primary:hover { background: #c8183f; }
+  .state { margin-top: 12px; font-size: 13px; color: #6b6058; min-height: 22px; }
+  .state.ok { color: #167d4b; }
+  .state.bad { color: #c8183f; }
+  ol { padding-left: 20px; margin: 0; }
+  li { margin-bottom: 8px; }
+  code { background: #f1ede8; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  .note { font-size: 13px; color: #8a7f74; }
+  .warn { background: #fff5f6; border: 1px solid #f6d9dd; color: #9b2c3e;
+          border-radius: 8px; padding: 12px 14px; font-size: 13px; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>设置桌宠名单地址</h1>
+  <div class="sub">不用改控制台、不用重新编译桌宠，生成一个文件放到 exe 旁边就行。</div>
+
+  <div class="warn">
+    <b>为什么一直 401？</b> EdgeOne Makers 的默认项目域名在中国大陆只提供 3 小时预览链接，
+    裸域名访问一律返回 <code>401 / eo_time missing</code>。这是平台合规机制，不是配置错了，也关不掉。
+    要么给项目绑自定义域名，要么让桌宠直连你自己的 Node.js 服务。下面做的是后者。
+  </div>
+
+  <div class="card">
+    <h2>1 · 填服务器地址</h2>
+    <input id="url" spellcheck="false" placeholder="http://树莓派IP:3000">
+    <div class="row">
+      <button id="test">测试连接</button>
+      <button id="make" class="primary">下载 source.dat</button>
+    </div>
+    <div class="state" id="state">只填 base 地址（如 http://192.168.2.26:3000）；程序自动拼接 /api/devpepo、/api/thank、/api/update、/api/updata。</div>
+  </div>
+
+  <div class="card">
+    <h2>2 · 放到桌宠目录</h2>
+    <ol>
+      <li>把下载的 <code>source.dat</code> 放到 <code>恶魔轮盘赌桌宠.exe</code> <b>同一个文件夹</b>里</li>
+      <li>重启桌宠，菜单点「更新名单」</li>
+      <li>状态变成「来源：互联网 · 已同步」就成功了</li>
+    </ol>
+    <p class="note">想换回默认地址，删掉 <code>source.dat</code> 重启即可。文件里是编码串，不是明文域名。</p>
+  </div>
+
+  <div class="card">
+    <h2>3 · 服务端怎么起</h2>
+    <p class="note">在部署包目录执行（Node.js 18+，零依赖）：<br>
+      <code>UPLOAD_TOKEN=你的口令 PORT=3000 node server.js</code>（前台）<br>
+      或 <code>sudo node setup.js</code> 安装为开机自启服务（树莓派）<br>
+      然后上面填 <code>http://这台机器的地址:3000</code>。给别人用时换成公网 IP 或域名。<br>
+      发新版本：把打包好的 <code>update.zip</code>（内含 exe + assets）放到服务目录，或
+      <code>curl -H "x-upload-token: 口令" --data-binary @update.zip http://地址:3000/api/updata</code>，再把编辑器里的版本号调高即可，桌宠会自动更新。</p>
+  </div>
+</div>
+<script>
+var urlEl = document.getElementById('url'), stateEl = document.getElementById('state');
+function say(t, cls) { stateEl.textContent = t; stateEl.className = 'state' + (cls ? ' ' + cls : ''); }
+function check() {
+  var u = urlEl.value.trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(u)) { say('地址要以 http:// 或 https:// 开头', 'bad'); return null; }
+  return u;
+}
+document.getElementById('test').onclick = function () {
+  var u = check(); if (!u) return;
+  say('正在请求 /api/update …');
+  fetch(u + '/api/update?_=' + Date.now())
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) {
+      say('连接成功，服务器版本 ' + (d.version || '?') + '；桌宠会自动比对该版本决定是否更新', 'ok');
+    })
+    .catch(function (e) { say('连接失败：' + e.message + '（服务未启动、端口未放行或地址写错）', 'bad'); });
+};
+document.getElementById('make').onclick = function () {
+  var u = check(); if (!u) return;
+  var bytes = new TextEncoder().encode(u);
+  for (var i = 0; i < bytes.length; i++) bytes[i] ^= 0x3C;
+  var bin = '';
+  for (var j = 0; j < bytes.length; j++) bin += String.fromCharCode(bytes[j]);
+  var b64 = btoa(bin);
+  var blob = new Blob([b64], { type: 'text/plain;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'source.dat';
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  say('已生成 source.dat，放到 exe 同目录后重启桌宠', 'ok');
+};
+</script>
+</body>
+</html>

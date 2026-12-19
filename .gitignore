@@ -1,0 +1,22 @@
+# Build outputs & binaries
+pet_src/bin/
+pet_src/obj/
+pet/
+*.exe
+*.zip
+
+# Local config & runtime data
+config.json
+source.dat
+*.log
+
+# Game unpacked raw cache
+_pcktool/out/
+_pcktool/wav_out/
+_pcktool/*.png
+_pcktool/*.rgba
+
+# Workspace internal
+.workbuddy/
+__pycache__/
+*.pyc
