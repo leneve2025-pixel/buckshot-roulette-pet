@@ -1067,22 +1067,110 @@ namespace DemonPet
                 MinimizeBox = false,
                 MaximizeBox = false,
                 StartPosition = FormStartPosition.CenterScreen,
-                ClientSize = new Size(240, 40 * 6 + 24),
+                ClientSize = new Size(276, 446),
                 BackColor = Color.FromArgb(253, 246, 236),
-                Font = new Font("Microsoft YaHei UI", 9.5f)
+                Font = new Font("Microsoft YaHei UI", 9.2f)
             };
+
+            // 模拟余额区块（面板打开期间暂停后台轮询，避免 1s 后被真实余额覆盖）
+            pollTimer.Stop();
+            f.FormClosed += delegate { pollTimer.Start(); };
+
+            var lblTitle = new Label
+            {
+                Text = "💰 模拟当前余额（已暂停自动轮询）",
+                Location = new Point(14, 12),
+                Size = new Size(248, 20),
+                ForeColor = Color.FromArgb(90, 72, 56)
+            };
+            f.Controls.Add(lblTitle);
+
+            var txtBal = new TextBox
+            {
+                Text = (bal ?? 50.0).ToString("0.##", CultureInfo.InvariantCulture),
+                Location = new Point(14, 36),
+                Size = new Size(164, 26)
+            };
+            var btnSetBal = new Button
+            {
+                Text = "设置余额",
+                Location = new Point(184, 34),
+                Size = new Size(78, 27)
+            };
+            Action<double, bool> applySimBal = delegate (double val, bool withAnim)
+            {
+                if (val < 0) val = 0;
+                if (withAnim && hasLast && lastBal.HasValue)
+                {
+                    double d = val - lastBal.Value;
+                    if (d > 0.004) DoSmoke(d);
+                    else if (d < -0.004) { spent += -d; DoBang(-d); }
+                }
+                else
+                {
+                    FloatOk(string.Format(CultureInfo.InvariantCulture, "模拟余额 {0}{1:F2}", sym, val));
+                }
+                lastBal = val;
+                hasLast = true;
+                bal = val;
+                cells = CalcCells(val);
+                txtBal.Text = val.ToString("0.##", CultureInfo.InvariantCulture);
+                RebuildInfo();
+            };
+            Action applyInput = delegate
+            {
+                double v;
+                if (!double.TryParse(txtBal.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out v))
+                {
+                    FloatFail("请输入有效数字");
+                    return;
+                }
+                applySimBal(v, false);
+            };
+            btnSetBal.Click += delegate { applyInput(); };
+            txtBal.KeyDown += delegate (object s, KeyEventArgs ke)
+            {
+                if (ke.KeyCode == Keys.Enter) { ke.SuppressKeyPress = true; applyInput(); }
+            };
+            f.Controls.Add(txtBal);
+            f.Controls.Add(btnSetBal);
+
+            // 快捷金额按钮
+            Action<string, int, int, int, Action> addMini = delegate (string text, int x, int y, int w, Action act)
+            {
+                var b = new Button { Text = text, Location = new Point(x, y), Size = new Size(w, 28) };
+                b.Click += delegate { try { act(); } catch (Exception ex) { MessageBox.Show(ex.Message); } };
+                f.Controls.Add(b);
+            };
+            addMini("¥0 没电", 14, 68, 60, delegate { applySimBal(0, false); });
+            addMini("¥10", 78, 68, 56, delegate { applySimBal(10, false); });
+            addMini("¥50", 138, 68, 56, delegate { applySimBal(50, false); });
+            addMini("¥100", 198, 68, 64, delegate { applySimBal(100, false); });
+
+            addMini("扣 ¥5（触发挨枪）", 14, 102, 121, delegate { applySimBal((bal ?? 50.0) - 5.0, true); });
+            addMini("充 ¥20（触发抽烟）", 141, 102, 121, delegate { applySimBal((bal ?? 50.0) + 20.0, true); });
+
+            var sep = new Label
+            {
+                BorderStyle = BorderStyle.Fixed3D,
+                Location = new Point(14, 140),
+                Size = new Size(248, 2)
+            };
+            f.Controls.Add(sep);
+
             Action<string, Action, int> add = delegate (string text, Action act, int row)
             {
-                var b = new Button { Text = text, Location = new Point(16, 16 + row * 40), Size = new Size(208, 32) };
+                var b = new Button { Text = text, Location = new Point(14, 152 + row * 40), Size = new Size(248, 32) };
                 b.Click += delegate { try { act(); } catch (Exception ex) { MessageBox.Show(ex.Message); } };
                 f.Controls.Add(b);
             };
             add("▶  模拟更新进度（慢速）", RunTestProgress, 0);
             add("⏹  停止进度模拟", delegate { testProgRun = false; }, 1);
-            add("💥  挨枪（红闪 hurt）", delegate { DoBang(null); }, 2);
-            add("💨  冒烟（smoke）", delegate { DoSmoke(0.5); }, 3);
-            add("🎬  制作人员彩蛋", TriggerEgg, 4);
-            add("💬  飘字 OK / FAIL", delegate { FloatOk("模拟成功"); FloatFail("模拟失败"); }, 5);
+            add("🔫  手动开一枪（1/6）", ManualShoot, 2);
+            add("💥  挨枪（红闪 hurt）", delegate { DoBang(null); }, 3);
+            add("💨  冒烟（smoke）", delegate { DoSmoke(0.5); }, 4);
+            add("🎬  制作人员彩蛋", TriggerEgg, 5);
+            add("💬  飘字 OK / FAIL", delegate { FloatOk("模拟成功"); FloatFail("模拟失败"); }, 6);
             f.Show(this);
             FloatOk("测试模式已开启");
         }

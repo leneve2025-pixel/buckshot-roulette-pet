@@ -19,7 +19,7 @@ namespace DemonPet
     // 新版启动时 Updater.Cleanup() 删掉旧文件，全程不需要 bat 脚本。
     internal static class Updater
     {
-        public const string AppVersion = "1.0.9";
+        public const string AppVersion = "1.0.10";
 
         static string Decode(string s)
         {
